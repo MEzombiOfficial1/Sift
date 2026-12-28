@@ -12,23 +12,71 @@ fn item(ui: &mut Ui, label: &str) -> bool {
     clicked
 }
 
-fn window_control(ui: &mut Ui, glyph: &str, label: &str, hover: Color32) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(34., 31.), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), label));
-    if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(rect, 8, hover);
+fn title_button(ui: &mut Ui, name: &str, width: f32, c: Colors) -> Response {
+    let (r, res) = ui.allocate_exact_size(vec2(width, 31.), Sense::click());
+    res.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), name));
+    let p = ui.painter();
+    let time = ui.style().animation_time;
+    let hover = if time == 0. {
+        u8::from(res.hovered()) as f32
+    } else {
+        ui.ctx()
+            .animate_bool_with_time(res.id.with("hover"), res.hovered(), time)
+    };
+    if hover > 0. {
+        let fill = if name == "Close" {
+            Color32::from_rgb(192, 45, 68)
+        } else {
+            c.hover
+        };
+        p.rect_filled(r.shrink(4. * (1. - hover)), 6, fill.gamma_multiply(hover));
     }
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        symbol(13.),
-        ui.visuals().text_color(),
-    );
-    response
-        .on_hover_cursor(CursorIcon::PointingHand)
-        .on_hover_text(label)
-        .clicked()
+    let lift = if time == 0. {
+        0.
+    } else if res.is_pointer_button_down_on() {
+        -1.
+    } else {
+        hover
+    };
+    let mid = r.center() - vec2(0., lift);
+    let col = if name == "Close" && res.hovered() {
+        Color32::WHITE
+    } else {
+        c.fg
+    };
+    let stroke = Stroke::new(1.5_f32, col);
+    let line = |x, y, a, b| p.line_segment([mid + vec2(x, y), mid + vec2(a, b)], stroke);
+    match name {
+        "Close" => {
+            line(-5., -5., 5., 5.);
+            line(5., -5., -5., 5.);
+        }
+        "Minimize" => {
+            line(-5., 0., 5., 0.);
+        }
+        "Settings" => {
+            p.text(mid, Align2::CENTER_CENTER, "\u{e713}", symbol(13.), col);
+        }
+        _ => {
+            p.text(
+                mid,
+                Align2::CENTER_CENTER,
+                name,
+                FontId::proportional(14.),
+                col,
+            );
+        }
+    }
+    res.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+fn window_control(ui: &mut Ui, name: &str, c: Colors) -> bool {
+    title_button(ui, name, 34., c).on_hover_text(name).clicked()
+}
+
+fn title_menu(ui: &mut Ui, name: &str, width: f32, c: Colors, content: impl FnOnce(&mut Ui)) {
+    let response = title_button(ui, name, width, c);
+    Popup::menu(&response).show(content);
 }
 
 impl App {
@@ -36,9 +84,8 @@ impl App {
         let ctx = ui.ctx().clone();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 3.;
-            ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
             ui.set_height(34.);
-            ui.menu_button("File", |ui| {
+            title_menu(ui, "File", 45., c, |ui| {
                 motion::entrance(ui);
                 if item(ui, "Clean memory") {
                     self.request(&ctx)
@@ -49,10 +96,8 @@ impl App {
                 if item(ui, "Exit") {
                     self.exit = true
                 }
-            })
-            .response
-            .animated(ui);
-            ui.menu_button("View", |ui| {
+            });
+            title_menu(ui, "View", 56., c, |ui| {
                 motion::entrance(ui);
                 if item(ui, "Memory") {
                     self.page = 0
@@ -65,10 +110,8 @@ impl App {
                 }
                 toggle(ui, "Always on top", &mut self.p.top);
                 toggle(ui, "Light theme", &mut self.p.light);
-            })
-            .response
-            .animated(ui);
-            ui.menu_button("Help", |ui| {
+            });
+            title_menu(ui, "Help", 52., c, |ui| {
                 motion::entrance(ui);
                 if item(ui, "About Sift") {
                     self.page = 3
@@ -79,9 +122,7 @@ impl App {
                 if item(ui, "GitHub") {
                     tray::launch(URL, false);
                 }
-            })
-            .response
-            .animated(ui);
+            });
             let (_, drag) = ui.allocate_exact_size(
                 vec2((ui.available_width() - 113.).max(0.), 32.),
                 Sense::drag(),
@@ -89,17 +130,17 @@ impl App {
             if drag.drag_started() {
                 ctx.send_viewport_cmd(ViewportCommand::StartDrag)
             }
-            if tool(ui, "\u{e713}", "Settings") {
+            if window_control(ui, "Settings", c) {
                 self.page = if self.page != 1 { 1 } else { 0 }
             }
-            if window_control(ui, "\u{e921}", "Minimize", c.hover) {
+            if window_control(ui, "Minimize", c) {
                 ctx.send_viewport_cmd(if self.p.min_tray && self.tray.added {
                     ViewportCommand::Visible(false)
                 } else {
                     ViewportCommand::Minimized(true)
                 })
             }
-            if window_control(ui, "\u{e8bb}", "Close", motion::mix(c.bar, c.red, 0.28)) {
+            if window_control(ui, "Close", c) {
                 if self.p.close_tray && self.tray.added {
                     ctx.send_viewport_cmd(ViewportCommand::Visible(false))
                 } else {
@@ -536,10 +577,9 @@ mod tests {
         frame(ctx, app, vec![]);
     }
     #[test]
-    fn window_buttons_keep_their_glyphs_fixed() {
-        let ctx = Context::default();
-        theme::fonts(&ctx);
-        for (glyph, name) in [("\u{e921}", "Minimize"), ("\u{e8bb}", "Close")] {
+    fn title_buttons_lift_and_press_like_gauge() {
+        for name in ["Minimize", "Close"] {
+            let ctx = Context::default();
             let draw = |events: Vec<Event>| {
                 let mut clicked = false;
                 let output = ctx.run(
@@ -549,21 +589,19 @@ mod tests {
                     },
                     |ctx| {
                         CentralPanel::default().show(ctx, |ui| {
-                            clicked = window_control(ui, glyph, name, Color32::DARK_GRAY);
+                            clicked = window_control(ui, name, Colors::new(false));
                         });
                     },
                 );
-                let bounds = output
+                let y = output
                     .shapes
                     .iter()
                     .find_map(|s| match &s.shape {
-                        epaint::Shape::Text(t) if t.galley.text() == glyph => {
-                            Some((t.pos, t.galley.size()))
-                        }
+                        epaint::Shape::LineSegment { points, .. } => Some(points[0].y),
                         _ => None,
                     })
                     .unwrap();
-                (bounds, clicked)
+                (y, clicked)
             };
             let pos = pos2(24., 24.);
             let button = |pressed| Event::PointerButton {
@@ -573,9 +611,15 @@ mod tests {
                 modifiers: Modifiers::NONE,
             };
             let idle = draw(vec![Event::PointerGone]).0;
-            assert_eq!(draw(vec![Event::PointerMoved(pos)]).0, idle);
-            assert_eq!(draw(vec![button(true)]).0, idle);
-            assert_eq!(draw(vec![button(false)]), (idle, true));
+            draw(vec![Event::PointerMoved(pos)]);
+            let rising = draw(vec![]).0;
+            assert!(rising < idle && rising > idle - 1.);
+            for _ in 0..15 {
+                draw(vec![]);
+            }
+            assert_eq!(draw(vec![]).0, idle - 1.);
+            assert_eq!(draw(vec![button(true)]).0, idle + 1.);
+            assert!(draw(vec![button(false)]).1);
         }
     }
 
@@ -606,6 +650,10 @@ mod tests {
         };
         for light in [false, true] {
             app.p.light = light;
+            frame(&ctx, &mut app, vec![]);
+            click(&ctx, &mut app, pos2(34., 24.));
+            assert!(Popup::is_any_open(&ctx));
+            Popup::close_all(&ctx);
             frame(&ctx, &mut app, vec![]);
             click(&ctx, &mut app, pos2(294., 24.));
             assert_eq!(app.page, 1);

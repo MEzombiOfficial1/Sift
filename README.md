@@ -2,7 +2,7 @@
 
 A small memory monitor and working set cleaner for Windows 10 and 11 x64. Written in Rust.
 
-[Install Sift](https://github.com/MEzombiOfficial1/Sift/releases/download/v1.0.2/Sift-1.0.2-x64.exe) · [Portable ZIP](https://github.com/MEzombiOfficial1/Sift/releases/latest/download/Sift-portable.zip)
+[Install Sift](https://github.com/MEzombiOfficial1/Sift/releases/download/v1.0.3/Sift-1.0.3-x64.exe) · [Portable ZIP](https://github.com/MEzombiOfficial1/Sift/releases/latest/download/Sift-portable.zip)
 
 ![Sift showing physical memory, page file and system working set](assets/dashboard.png)
 
