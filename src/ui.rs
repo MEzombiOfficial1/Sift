@@ -117,7 +117,8 @@ impl App {
                     self.page = 3
                 }
                 if item(ui, "Check for updates") {
-                    tray::launch(&format!("{URL}/releases/latest"), false);
+                    self.updater.ask(&ctx);
+                    self.page = 1;
                 }
                 if item(ui, "GitHub") {
                     tray::launch(URL, false);
@@ -265,7 +266,11 @@ impl App {
         for i in 0..3 {
             self.card(ui, c, i)
         }
-        let status = if self.busy {
+        let status = if self.updater.ready() {
+            "Restart To Update"
+        } else if self.updater.busy() {
+            &self.updater.message
+        } else if self.busy {
             "Cleaning memory..."
         } else if !self.report.is_empty() {
             &self.report
@@ -283,7 +288,11 @@ impl App {
             .on_hover_text(status)
             .clicked()
         {
-            self.page = if self.log.is_empty() { 1 } else { 2 }
+            if self.updater.ready() {
+                self.updater.restart(ui.ctx())
+            } else {
+                self.page = if self.log.is_empty() { 1 } else { 2 }
+            }
         }
         let ctx = ui.ctx().clone();
         ui.horizontal(|ui| {
@@ -328,6 +337,11 @@ impl App {
         });
     }
     fn settings(&mut self, ui: &mut Ui, c: Colors) {
+        self.updater.controls(ui, &mut self.p.updates);
+        if self.updater.ready() && ui.button("Restart To Update").animated(ui).clicked() {
+            self.updater.restart(ui.ctx())
+        }
+        ui.add_space(6.);
         ui.colored_label(c.accent, "Manual cleanup");
         self.regions(ui);
         ui.weak("Purging cached pages can slow apps. Flushing modified pages can cause heavy disk activity.");
@@ -629,6 +643,7 @@ mod tests {
         theme::fonts(&ctx);
         let (tx, rx) = mpsc::channel();
         let mut app = App {
+            updater: Default::default(),
             p: Prefs::default(),
             meters: [Meter::default(); 3],
             tray: tray::Tray::dummy(),

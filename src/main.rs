@@ -2,10 +2,12 @@
 mod desktop;
 mod memory;
 mod motion;
+mod release;
 mod style;
 mod theme;
 mod tray;
 mod ui;
+mod update;
 use egui::*;
 use memory::{Meter, bytes};
 use motion::Animated;
@@ -28,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => 0,
     };
     if !(memory::admin() && std::env::args().any(|a| a == "--elevated"))
+        && !std::env::args().any(|a| a == "--relaunch")
         && tray::restore_existing(command)
     {
         return Ok(());
@@ -38,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Prefs {
+    updates: bool,
     light: bool,
     reduce: bool,
     tempo: f32,
@@ -60,6 +64,7 @@ struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            updates: true,
             light: false,
             reduce: false,
             tempo: 1.,
@@ -121,6 +126,7 @@ enum Reply {
     Done(String),
 }
 struct App {
+    updater: update::Updater,
     p: Prefs,
     meters: [Meter; 3],
     tray: tray::Tray,
@@ -172,6 +178,7 @@ impl App {
             w.set_window_level(winit::window::WindowLevel::AlwaysOnTop)
         }
         let mut app = Self {
+            updater: Default::default(),
             p,
             meters: [Meter::default(); 3],
             tray,

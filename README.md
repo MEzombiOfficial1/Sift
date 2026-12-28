@@ -2,7 +2,7 @@
 
 A small memory monitor and working set cleaner for Windows 10 and 11 x64. Written in Rust.
 
-[Install Sift](https://github.com/MEzombiOfficial1/Sift/releases/download/v1.0.3/Sift-1.0.3-x64.exe) · [Portable ZIP](https://github.com/MEzombiOfficial1/Sift/releases/latest/download/Sift-portable.zip)
+[Install Sift](https://github.com/MEzombiOfficial1/Sift/releases/download/v1.1.0/Sift-1.1.0-x64.exe) · [Portable ZIP](https://github.com/MEzombiOfficial1/Sift/releases/latest/download/Sift-portable.zip)
 
 ![Sift showing physical memory, page file and system working set](assets/dashboard.png)
 
@@ -40,3 +40,9 @@ The executable is in `target/release/sift.exe`. The installer adds a Start menu 
 The system working set counter and advanced list controls use native Windows interfaces that may change between OS builds. Sift reports unavailable counters or failed operations.
 
 [MIT license](LICENSE) · [Dependency notices](THIRD_PARTY.txt) · [Fredoka One license](assets/OFL.txt)
+
+## Updates
+
+Automatic updates check GitHub after startup and every five minutes. Turn them off in Settings or use **Check now** for a manual check. The app verifies the download size and SHA-256 digest against GitHub release metadata. Choose **Restart To Update** to apply a new version immediately or exit normally to apply it on close.
+
+Include the standalone `Sift.exe` alongside the installer in each stable GitHub release.

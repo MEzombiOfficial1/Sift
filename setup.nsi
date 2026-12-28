@@ -1,14 +1,14 @@
 Unicode true
 !include "MUI2.nsh"
 Name "Sift"
-OutFile "Sift-1.0.3-x64.exe"
+OutFile "Sift-1.1.0-x64.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Sift"
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.3.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey "ProductName" "Sift"
 VIAddVersionKey "FileDescription" "Sift Setup"
-VIAddVersionKey "FileVersion" "1.0.3"
+VIAddVersionKey "FileVersion" "1.1.0"
 VIAddVersionKey "LegalCopyright" "Sift contributors"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Sift.exe"
@@ -29,7 +29,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift" "DisplayName" "Sift"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift" "DisplayVersion" "1.0.3"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift" "DisplayIcon" "$INSTDIR\Sift.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
