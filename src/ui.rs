@@ -1,5 +1,5 @@
 use super::*;
-use motion::toggle;
+use motion::{icon as tool, toggle};
 
 fn item(ui: &mut Ui, label: &str) -> bool {
     let clicked = ui
@@ -11,15 +11,7 @@ fn item(ui: &mut Ui, label: &str) -> bool {
     }
     clicked
 }
-fn tool(ui: &mut Ui, icon: &str, label: &str) -> bool {
-    ui.add_sized(
-        [34., 31.],
-        Button::new(RichText::new(icon).font(symbol(13.))).frame(false),
-    )
-    .animated(ui)
-    .on_hover_text(label)
-    .clicked()
-}
+
 impl App {
     fn chrome(&mut self, ui: &mut Ui, c: Colors) {
         let ctx = ui.ctx().clone();
@@ -228,6 +220,7 @@ impl App {
             .sense(Sense::click());
         if ui
             .add_sized([ui.available_width(), 26.], label)
+            .animated(ui)
             .on_hover_text(status)
             .clicked()
         {
@@ -241,26 +234,26 @@ impl App {
             } else {
                 Color32::from_rgb(10, 32, 28)
             };
-            let text = RichText::new(if self.busy {
+            let text = if self.busy {
                 "Cleaning..."
             } else {
                 "Clean memory"
-            })
-            .size(16.)
-            .color(color);
-            let btn = Button::new(text).fill(c.accent).corner_radius(12);
+            };
             let width = ui.available_width() - 49.;
-            if ui.add_sized([width, 45.], btn).animated(ui).clicked() {
+            if motion::action(
+                ui,
+                vec2(width, 45.),
+                text,
+                FontId::proportional(16.),
+                c.accent,
+                color,
+            )
+            .clicked()
+            {
                 self.request(&ctx)
             }
-            let arrow = ui
-                .add_sized(
-                    [46., 45.],
-                    Button::new(RichText::new("\u{e70d}").font(symbol(15.)).color(color))
-                        .fill(c.accent)
-                        .corner_radius(12),
-                )
-                .animated(ui);
+            let arrow =
+                motion::action(ui, vec2(46., 45.), "\u{e70d}", symbol(15.), c.accent, color);
             Popup::menu(&arrow)
                 .align(RectAlign::TOP_END)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
@@ -289,11 +282,13 @@ impl App {
                 Slider::new(&mut self.p.limit, 50..=99)
                     .suffix("%")
                     .text("RAM limit"),
-            );
+            )
+            .animated(ui);
         }
         toggle(ui, "Clean on a timer", &mut self.p.timed);
         if self.p.timed {
-            ui.add(Slider::new(&mut self.p.minutes, 5..=1440).text("Minutes"));
+            ui.add(Slider::new(&mut self.p.minutes, 5..=1440).text("Minutes"))
+                .animated(ui);
         }
         ui.horizontal(|ui| {
             ui.label("Global shortcut");
@@ -304,15 +299,19 @@ impl App {
                     format!("Ctrl + Alt + {}", self.p.shortcut as char)
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.p.shortcut, 0, "Off");
+                    ui.selectable_value(&mut self.p.shortcut, 0, "Off")
+                        .animated(ui);
                     for key in b'A'..=b'Z' {
                         ui.selectable_value(
                             &mut self.p.shortcut,
                             key,
                             format!("Ctrl + Alt + {}", key as char),
-                        );
+                        )
+                        .animated(ui);
                     }
-                });
+                })
+                .response
+                .animated(ui);
         });
         ui.add_space(6.);
         ui.colored_label(c.accent, "General");
@@ -330,12 +329,14 @@ impl App {
             Slider::new(&mut self.p.interval, 1..=10)
                 .suffix(" s")
                 .text("Refresh interval"),
-        );
+        )
+        .animated(ui);
         ui.add_space(6.);
         ui.colored_label(c.accent, "Tray colors");
         ui.horizontal(|ui| {
             for (i, title) in ["Normal", "Warning", "High"].iter().enumerate() {
-                ui.color_edit_button_srgb(&mut self.p.colors[i]);
+                ui.color_edit_button_srgb(&mut self.p.colors[i])
+                    .animated(ui);
                 ui.label(*title);
             }
         });
@@ -343,12 +344,14 @@ impl App {
             Slider::new(&mut self.p.warn, 1..=self.p.danger - 1)
                 .suffix("%")
                 .text("Warning"),
-        );
+        )
+        .animated(ui);
         ui.add(
             Slider::new(&mut self.p.danger, self.p.warn + 1..=100)
                 .suffix("%")
                 .text("High"),
-        );
+        )
+        .animated(ui);
         ui.add_space(6.);
         ui.colored_label(c.accent, "Appearance");
         toggle(ui, "Light theme", &mut self.p.light);
@@ -357,7 +360,8 @@ impl App {
             Slider::new(&mut self.p.tempo, 0.5..=2.)
                 .text("Animation speed")
                 .step_by(0.1),
-        );
+        )
+        .animated(ui);
         if ui.button("Restore preferences").animated(ui).clicked() {
             self.p = Prefs::default()
         }
@@ -414,6 +418,7 @@ impl App {
         let old = self.p.clone();
         let c = Colors::animated(ctx, &self.p);
         self.style(ctx, c);
+        motion::scroll(ctx, self.page, &self.p);
         if !self.confirm && ctx.input(|i| i.key_pressed(Key::Escape)) && !Popup::is_any_open(ctx) {
             self.page = 0
         }

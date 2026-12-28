@@ -12,10 +12,12 @@ impl App {
         v.extreme_bg_color = c.bar;
         v.widgets.inactive.bg_fill = c.hover;
         v.widgets.inactive.weak_bg_fill = c.hover;
-        v.widgets.hovered.weak_bg_fill = c.edge;
+        v.widgets.hovered.weak_bg_fill = c.hover;
+        v.widgets.active.weak_bg_fill = c.hover;
         v.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, c.edge);
         v.selection.bg_fill = motion::mix(c.hover, c.accent, 0.22);
         v.selection.stroke = Stroke::new(1_f32, c.accent);
+        v.dark_mode = !self.p.light;
         for w in [
             &mut v.widgets.inactive,
             &mut v.widgets.active,
