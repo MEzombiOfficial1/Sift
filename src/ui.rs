@@ -12,6 +12,25 @@ fn item(ui: &mut Ui, label: &str) -> bool {
     clicked
 }
 
+fn window_control(ui: &mut Ui, glyph: &str, label: &str, hover: Color32) -> bool {
+    let (rect, response) = ui.allocate_exact_size(vec2(34., 31.), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), label));
+    if response.hovered() || response.has_focus() {
+        ui.painter().rect_filled(rect, 8, hover);
+    }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        symbol(13.),
+        ui.visuals().text_color(),
+    );
+    response
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(label)
+        .clicked()
+}
+
 impl App {
     fn chrome(&mut self, ui: &mut Ui, c: Colors) {
         let ctx = ui.ctx().clone();
@@ -73,15 +92,14 @@ impl App {
             if tool(ui, "\u{e713}", "Settings") {
                 self.page = if self.page != 1 { 1 } else { 0 }
             }
-            if tool(ui, "\u{e921}", "Minimize") {
+            if window_control(ui, "\u{e921}", "Minimize", c.hover) {
                 ctx.send_viewport_cmd(if self.p.min_tray && self.tray.added {
                     ViewportCommand::Visible(false)
                 } else {
                     ViewportCommand::Minimized(true)
                 })
             }
-            ui.visuals_mut().widgets.hovered.fg_stroke.color = c.red;
-            if tool(ui, "\u{e8bb}", "Close") {
+            if window_control(ui, "\u{e8bb}", "Close", motion::mix(c.bar, c.red, 0.28)) {
                 if self.p.close_tray && self.tray.added {
                     ctx.send_viewport_cmd(ViewportCommand::Visible(false))
                 } else {
@@ -517,6 +535,50 @@ mod tests {
         }
         frame(ctx, app, vec![]);
     }
+    #[test]
+    fn window_buttons_keep_their_glyphs_fixed() {
+        let ctx = Context::default();
+        theme::fonts(&ctx);
+        for (glyph, name) in [("\u{e921}", "Minimize"), ("\u{e8bb}", "Close")] {
+            let draw = |events: Vec<Event>| {
+                let mut clicked = false;
+                let output = ctx.run(
+                    RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        CentralPanel::default().show(ctx, |ui| {
+                            clicked = window_control(ui, glyph, name, Color32::DARK_GRAY);
+                        });
+                    },
+                );
+                let bounds = output
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        epaint::Shape::Text(t) if t.galley.text() == glyph => {
+                            Some((t.pos, t.galley.size()))
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                (bounds, clicked)
+            };
+            let pos = pos2(24., 24.);
+            let button = |pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            let idle = draw(vec![Event::PointerGone]).0;
+            assert_eq!(draw(vec![Event::PointerMoved(pos)]).0, idle);
+            assert_eq!(draw(vec![button(true)]).0, idle);
+            assert_eq!(draw(vec![button(false)]), (idle, true));
+        }
+    }
+
     #[test]
     fn dashboard_controls() {
         let ctx = Context::default();

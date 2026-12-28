@@ -2,7 +2,7 @@ use super::App;
 use egui::{Context, IconData, ViewportBuilder, ViewportCommand, ViewportId};
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::{Foundation::HWND, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
@@ -10,6 +10,40 @@ use winit::{
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::{Window, WindowId},
 };
+pub fn frame_style(index: i32, style: u32) -> u32 {
+    match index {
+        GWL_STYLE => (style & !(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP,
+        GWL_EXSTYLE => style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE),
+        _ => style,
+    }
+}
+
+pub fn apply_frame(hwnd: HWND) {
+    unsafe {
+        for index in [GWL_STYLE, GWL_EXSTYLE] {
+            let style = GetWindowLongW(hwnd, index) as u32;
+            let new = frame_style(index, style);
+            if style != new {
+                SetWindowLongW(hwnd, index, new as i32);
+            }
+        }
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED
+                | SWP_NOACTIVATE
+                | SWP_NOMOVE
+                | SWP_NOSIZE
+                | SWP_NOZORDER
+                | SWP_NOOWNERZORDER,
+        );
+    }
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoop::<Instant>::with_user_event().build()?;
     let ctx = Context::default();
@@ -223,5 +257,21 @@ impl ApplicationHandler<Instant> for Desktop {
         if let Some(f) = &self.frame {
             events.set_control_flow(ControlFlow::WaitUntil(f.app.next))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn caption_stays_off_across_style_changes() {
+        let base = WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+        for extra in [0, WS_MINIMIZE, WS_DISABLED] {
+            let style = frame_style(GWL_STYLE, base | extra | WS_CAPTION | WS_THICKFRAME);
+            assert_eq!(style, base | extra | WS_POPUP);
+            assert_eq!(frame_style(GWL_STYLE, style | WS_CAPTION), style);
+        }
+        let ext = WS_EX_TOPMOST | WS_EX_APPWINDOW;
+        assert_eq!(frame_style(GWL_EXSTYLE, ext | WS_EX_WINDOWEDGE), ext);
     }
 }

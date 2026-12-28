@@ -59,6 +59,14 @@ unsafe extern "system" fn callback(
 ) -> isize {
     unsafe {
         let action = match msg {
+            WM_STYLECHANGING if l != 0 && matches!(w as i32, GWL_STYLE | GWL_EXSTYLE) => {
+                let style = &mut *(l as *mut STYLESTRUCT);
+                style.styleNew = super::desktop::frame_style(w as i32, style.styleNew);
+                return DefSubclassProc(hwnd, msg, w, l);
+            }
+            WM_NCPAINT => return 0,
+            WM_ERASEBKGND => return 1,
+            WM_NCACTIVATE => return DefSubclassProc(hwnd, msg, w, -1),
             WM_HOTKEY if w == 321 => 2,
             CALLBACK if l == 0 && w == 2 => 2,
             CALLBACK if l == 0 && w == 3 => 3,
@@ -171,6 +179,7 @@ impl Tray {
             let created = RegisterWindowMessageW(wide("TaskbarCreated").as_ptr());
             SetWindowSubclass(hwnd, Some(callback), 178, created as usize) != 0
         };
+        super::desktop::apply_frame(hwnd);
         Self {
             hwnd,
             added: false,
